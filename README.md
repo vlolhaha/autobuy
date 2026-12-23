@@ -12,7 +12,7 @@ npm start        # mặc định port 40590
 - API key mặc định: **`sk-asynctas`** (đặt `API_KEY` để đổi)
 - DB mặc định: `postgresql://1fwco54i3d1iphqi.postgres:...@...tidbcloud.com:5432/pASYNCTAS`
 - Số worker: `AUTO_BUY_WORKERS` (mặc định 2)
-- Timeout gọi provider: `PROVIDER_TIMEOUT_MS` (mặc định 600000 = 10 phút), override riêng bằng `PROVIDER_TIMEOUT_VM_MS` / `PROVIDER_TIMEOUT_VS_MS` / `PROVIDER_TIMEOUT_UMO_MS`. Khi timeout, API trả `504` kèm `{provider, service, code: "PROVIDER_TIMEOUT", timeoutMs, elapsedMs}` thay vì treo; provider không kết nối được trả `502` (`PROVIDER_UNREACHABLE`). Mặc định không retry khi timeout (`CLAIM_RETRY_TIMEOUT=1` để bật), số lần thử `CLAIM_MAX_ATTEMPTS` (mặc định 3).
+- Timeout gọi provider: `PROVIDER_TIMEOUT_MS` (mặc định 600000 = 10 phút), override riêng bằng `PROVIDER_TIMEOUT_VM_MS` / `PROVIDER_TIMEOUT_VS_MS` / `PROVIDER_TIMEOUT_UMO_MS` / `PROVIDER_TIMEOUT_CP_MS`. Khi timeout, API trả `504` kèm `{provider, service, code: "PROVIDER_TIMEOUT", timeoutMs, elapsedMs}` thay vì treo; provider không kết nối được trả `502` (`PROVIDER_UNREACHABLE`). Mặc định không retry khi timeout (`CLAIM_RETRY_TIMEOUT=1` để bật), số lần thử `CLAIM_MAX_ATTEMPTS` (mặc định 3).
 
 ## One-command (A-Z)
 
@@ -58,6 +58,11 @@ curl -X POST http://localhost:40590/share \
 curl -X POST http://localhost:40590/share \
   -H "Content-Type: application/json" -H "x-api-key: sk-asynctas" \
   -d '{"provider":"umo","account":"email@example.com|userId|token","hours":12}'
+
+# CirroPlay: link share https://cloud.cirroplay.com/share/?id=..&pwd=..
+curl -X POST http://localhost:40590/share \
+  -H "Content-Type: application/json" -H "x-api-key: sk-asynctas" \
+  -d '{"provider":"cp","account":"email@example.com|password","hours":12}'
 ```
 
 VMOS: tạo link `/screen/share/<token>` qua `padManage/v2/share/{devices/current,create}` (cần account có máy thật để xác minh đầy đủ).
@@ -129,6 +134,7 @@ curl "http://localhost:40590/buy_device?token=sk-asynctas&provider=umo&account=e
 curl "http://localhost:40590/reg_vm?token=sk-asynctas"
 curl "http://localhost:40590/reg_vs?token=sk-asynctas"
 curl "http://localhost:40590/reg_umo?token=sk-asynctas"
+curl "http://localhost:40590/reg_cp?token=sk-asynctas"
 ```
 
 `token` = API key (`sk-asynctas` mặc định), dùng được thay header `x-api-key`.
