@@ -33,12 +33,13 @@ const proxyPool = process.env.PROXY_POOL === '0'
 proxyPool?.start();
 // Hạn claim trial theo từng provider (ngày). VM/VS: cửa sổ 15 ngày từ đăng ký.
 // UMO: dùng hạn instance nếu biết, nếu không thì TTL mặc định.
+// CP (CirroPlay): trial 3h -> TTL ngắn (1 ngày) để pool không giữ account đã hết trial.
 // Tuổi tối thiểu trước khi account được phát ra (giây)
 const MIN_AGE_SECONDS = {
   vm: Number(process.env.MIN_AGE_VM_SECONDS || 600), // 10 phút
   vs: Number(process.env.MIN_AGE_VS_SECONDS || 5),
   umo: Number(process.env.MIN_AGE_UMO_SECONDS || 5),
-  bb: Number(process.env.MIN_AGE_BB_SECONDS || 5),
+  cp: Number(process.env.MIN_AGE_CP_SECONDS || 5),
 };
 const MIN_REMAINING_SECONDS = Number(process.env.MIN_REMAINING_SECONDS || 300); // còn >5 phút
 
@@ -46,7 +47,7 @@ const TTL_DAYS = {
   vm: Number(process.env.POOL_TTL_VM_DAYS || 15),
   vs: Number(process.env.POOL_TTL_VS_DAYS || 15),
   umo: Number(process.env.POOL_TTL_UMO_DAYS || 7),
-  bb: Number(process.env.POOL_TTL_BB_DAYS || 1),
+  cp: Number(process.env.POOL_TTL_CP_DAYS || 1), // trial CirroPlay 3h -> pool ngắn hạn
 };
 const CLEANUP_MS = Number(process.env.POOL_CLEANUP_MS || 10 * 60_000);
 
@@ -72,10 +73,10 @@ const PROVIDERS = {
     path: '/claim',
     body: (account, opts) => ({ account, proxy: opts.proxy || undefined }),
   },
-  bb: {
-    name: 'BB Cloud',
-    url: process.env.CT_BB_URL || 'http://127.0.0.1:3004',
-    key: process.env.CT_BB_KEY || process.env.API_KEY || 'sk-asynctas',
+  cp: {
+    name: 'CirroPlay',
+    url: process.env.CT_CP_URL || 'http://127.0.0.1:3004',
+    key: process.env.CT_CP_KEY || process.env.API_KEY || 'sk-asynctas',
     path: '/claim',
     body: (account, opts) => ({ account, proxy: opts.proxy || undefined }),
   },
@@ -112,14 +113,15 @@ const SHARE_PROVIDERS = {
       proxy: src.proxy,
     }),
   },
-  bb: {
+  cp: {
     path: '/share',
     body: (src) => ({
       account: src.account,
+      days: src.days,
       hours: src.hours ?? src.shareHours,
+      password: src.sharePassword,
       instanceIds: src.instanceIds,
       receiverAccount: src.receiverAccount,
-      proxy: src.proxy,
     }),
   },
 };
@@ -131,7 +133,7 @@ const PROJECTS = {
   vm: process.env.VM_DIR || path.join(BASE_DIR, 'vmos'),
   vs: process.env.VS_DIR || path.join(BASE_DIR, 'vsphone'),
   umo: process.env.UMO_DIR || path.join(BASE_DIR, 'umo'),
-  bb: process.env.BB_DIR || path.join(BASE_DIR, 'bbcloud'),
+  cp: process.env.CP_DIR || path.join(BASE_DIR, 'cirroplay'),
 };
 const REG_JOBS = {
   vm: {
@@ -149,10 +151,10 @@ const REG_JOBS = {
     out: () => process.env.REG_UMO_OUT || '/tmp/autobuy-umo.txt',
     parse: 'email|userId|token',
   },
-  bb: {
-    cmd: process.env.REG_BB_CMD || `cd ${PROJECTS.bb} && node bbcloud-claim.mjs --register-only --pool --out {out}`,
-    out: () => process.env.REG_BB_OUT || '/tmp/autobuy-bb.txt',
-    parse: 'email|userId|token',
+  cp: {
+    cmd: process.env.REG_CP_CMD || `cd ${PROJECTS.cp} && node cirroplay-claim.mjs register --count {count}`,
+    out: () => process.env.REG_CP_OUT || `${PROJECTS.cp}/data/accounts.txt`,
+    parse: 'email|password',
   },
 };
 
@@ -282,7 +284,7 @@ async function postJson(url, body, { headers = {}, timeoutMs = PROVIDER_TIMEOUT_
 
 async function claimVia(provider, account, opts = {}) {
   const cfg = PROVIDERS[provider];
-  if (!cfg) throw new ProviderError(`provider không hợp lệ: ${provider} (vm|vs|umo)`, { provider, code: 'BAD_PROVIDER' });
+  if (!cfg) throw new ProviderError(`provider không hợp lệ: ${provider} (vm|vs|umo|cp)`, { provider, code: 'BAD_PROVIDER' });
   const { res, data, elapsedMs } = await postJson(cfg.url + cfg.path, cfg.body(account, opts), {
     headers: { 'x-api-key': cfg.key },
     timeoutMs: timeoutFor(provider),
@@ -358,7 +360,7 @@ async function importLines(provider, lines) {
 
 async function startRegJob(provider, count = 1) {
   const cfg = REG_JOBS[provider];
-  if (!cfg) throw new Error('provider không hợp lệ (vm|vs|umo)');
+  if (!cfg) throw new Error('provider không hợp lệ (vm|vs|umo|cp)');
   // UMO bắt buộc proxy: nếu pool rỗng thì refresh trước khi chạy
   if (provider === 'umo' && !process.env.UMO_PROXY && proxyPool && !proxyPool.pick()) {
     await proxyPool.refresh().catch(() => {});
@@ -422,7 +424,7 @@ async function readyCount(provider) {
 }
 
 function startRegLoop({ provider, target = 10, batch = 1, intervalMs = 60000, maxRuns = 0 }) {
-  if (!REG_JOBS[provider]) throw new Error('provider không hợp lệ (vm|vs|umo)');
+  if (!REG_JOBS[provider]) throw new Error('provider không hợp lệ (vm|vs|umo|cp)');
   const id = `${++loopSeq}-${Date.now()}`;
   const state = { id, provider, target, batch, intervalMs, maxRuns, runs: 0, active: true, lastJob: null, timer: null };
   const tick = async () => {
@@ -491,9 +493,9 @@ app.get('/api', (_req, res) => {
     endpoints: {
       'GET /buy_device?token=&provider=&account=': 'claim 1 máy',
       'POST /claim': '{provider, account}',
-      'POST /share': '{provider: vm|vs|umo, account, hours?, equipmentId?/instanceIds?, receiverAccount?, proxy?} - tạo link/code share',
+      'POST /share': '{provider: vm|vs|umo|cp, account, hours?, equipmentId?/instanceIds?, receiverAccount?, proxy?} - tạo link/code share',
       'POST /trial': '{account:"email|password", countryCode?, minHours?, shareHours?, force?} - claim VSPhone trial 11-12h + share link',
-      'GET /reg_vm|/reg_vs|/reg_umo?token=&count=': 'reg nền -> pool',
+      'GET /reg_vm|/reg_vs|/reg_umo|/reg_cp?token=&count=': 'reg nền -> pool',
       'POST /reg-loop': '{provider, target, batch, intervalMs, maxRuns} - tự reg nền giữ pool đủ target',
       'GET /reg-loop/:id': 'trạng thái loop',
       'DELETE /reg-loop/:id': 'dừng loop',
@@ -531,7 +533,7 @@ async function handleClaim(req, res) {
   const provider = src.provider;
   const account = parseAccount(src);
   if (!provider || !account) return res.status(400).json({ ok: false, error: 'cần provider và account (email|password)' });
-  if (!PROVIDERS[provider]) return res.status(400).json({ ok: false, error: `provider không hợp lệ: ${provider} (vm|vs|umo)` });
+  if (!PROVIDERS[provider]) return res.status(400).json({ ok: false, error: `provider không hợp lệ: ${provider} (vm|vs|umo|cp)` });
   try {
     const maxAttempts = Math.max(1, Number(process.env.CLAIM_MAX_ATTEMPTS || 3));
     const result = await enqueue(async () => {
@@ -588,14 +590,14 @@ async function handleClaim(req, res) {
 app.post(['/claim', '/claim-trial', '/buy-cloud'], requireKey, handleClaim);
 app.get('/buy_device', requireKey, handleClaim);
 
-// ---- share máy đã claim (vs -> link /screen/share/<token>, umo -> share code) ----
+// ---- share máy đã claim (vs -> link /screen/share/<token>, umo -> share code, cp -> link CirroPlay) ----
 app.post(['/share', '/claim-share'], requireKey, async (req, res) => {
   const src = { ...(req.query || {}), ...(req.body || {}) };
   const provider = src.provider;
   const target = SHARE_PROVIDERS[provider];
-  if (!target) return res.status(400).json({ ok: false, error: 'provider chưa hỗ trợ share (vm|vs|umo)' });
+  if (!target) return res.status(400).json({ ok: false, error: 'provider chưa hỗ trợ share (vm|vs|umo|cp)' });
   const account = parseAccount(src);
-  if (!account) return res.status(400).json({ ok: false, error: 'cần account (vs: email|password, umo: email|userId|token)' });
+  if (!account) return res.status(400).json({ ok: false, error: 'cần account (vs/cp: email|password, umo: email|userId|token)' });
   try {
     const cfg = PROVIDERS[provider];
     const { res: r, data } = await postJson(cfg.url + target.path, target.body({ ...src, account }), {
@@ -699,7 +701,7 @@ app.get('/register', requireKey, async (req, res) => {
   }
 });
 
-app.get(['/reg_vm', '/reg_vs', '/reg_umo', '/reg_bb'], requireKey, async (req, res) => {
+app.get(['/reg_vm', '/reg_vs', '/reg_umo', '/reg_cp'], requireKey, async (req, res) => {
   try {
     const provider = req.path.replace('/reg_', '');
     const row = await takeFromPool(provider);

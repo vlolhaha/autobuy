@@ -1,6 +1,6 @@
 # AutoBuy API
 
-Gateway hợp nhất claim cloud phone: `vm` (VMOS), `vs` (VSPhone), `umo` (UMOCloud).
+Gateway hợp nhất claim cloud phone: `vm` (VMOS), `vs` (VSPhone), `umo` (UMOCloud), `cp` (CirroPlay).
 
 - **Base URL**: `http://localhost:40590` (hoặc domain tunnel)
 - **Auth**: `x-api-key: sk-asynctas` (mặc định), hoặc query `?token=sk-asynctas` / `?apikey=...`
@@ -16,7 +16,7 @@ Info service. Không cần key.
 {
   "ok": true,
   "service": "autobuy",
-  "providers": { "vm": "VMOS Cloud", "vs": "VSPhone", "umo": "UMOCloud" }
+  "providers": { "vm": "VMOS Cloud", "vs": "VSPhone", "umo": "UMOCloud", "cp": "CirroPlay" }
 }
 ```
 
@@ -32,7 +32,7 @@ Trạng thái. Không cần key.
   "workers": 2,
   "pool": [{ "provider": "umo", "ready": 1 }],
   "expired": 0,
-  "ttlDays": { "vm": 15, "vs": 15, "umo": 7 }
+  "ttlDays": { "vm": 15, "vs": 15, "umo": 7, "cp": 1 }
 }
 ```
 
@@ -64,7 +64,7 @@ Request:
 
 | Field | Bắt buộc | Ý nghĩa |
 |---|---|---|
-| `provider` | ✅ | `vm` \| `vs` \| `umo` |
+| `provider` | ✅ | `vm` \| `vs` \| `umo` \| `cp` |
 | `account` | ✅ | `email|password` hoặc `email` + `password` |
 | `claimProxies` | | riêng `vm`: proxy cho request claim |
 
@@ -93,9 +93,9 @@ curl "http://localhost:40590/buy_device?token=sk-asynctas&provider=umo&account=e
 
 ## GET /register
 
-Query: `?provider=vm|vs|umo` (tuỳ chọn).
+Query: `?provider=vm|vs|umo|cp` (tuỳ chọn).
 
-## GET /reg_vm , GET /reg_vs , GET /reg_umo
+## GET /reg_vm , GET /reg_vs , GET /reg_umo , GET /reg_cp
 
 Header: `x-api-key`.
 
@@ -106,7 +106,7 @@ email|password
 email|userId|token        (umo)
 ```
 
-Điều kiện: tuổi tối thiểu (VMOS 10 phút, VS/UMO 5 giây), còn hạn > 5 phút, chưa bị phát. Account phát ra sẽ bị xoá khỏi pool.
+Điều kiện: tuổi tối thiểu (VMOS 10 phút, VS/UMO/CP 5 giây), còn hạn > 5 phút, chưa bị phát. Account phát ra sẽ bị xoá khỏi pool. CirroPlay trial chỉ 3h nên account `cp` có TTL pool 1 ngày (`POOL_TTL_CP_DAYS`).
 
 Không có account:
 

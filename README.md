@@ -1,6 +1,6 @@
 # autobuy
 
-API hợp nhất **auto buy cloud phone** cho nhiều provider: `vm` (VMOS), `vs` (VSPhone), `umo` (UMOCloud). Chọn provider giống kiểu hanaminikata (`cloud_id`).
+API hợp nhất **auto buy cloud phone** cho nhiều provider: `vm` (VMOS), `vs` (VSPhone), `umo` (UMOCloud), `cp` (CirroPlay). Chọn provider giống kiểu hanaminikata (`cloud_id`).
 
 ## Chạy
 
@@ -25,7 +25,7 @@ bash start.sh stop
 bash start.sh logs umo
 ```
 
-`start.sh` tự: cài Node nếu thiếu (mise → apt → nodesource), clone các repo ctvm/ctvs/umo/vsphone/VMOS nếu chưa có, `npm install` (fallback dùng node_modules sẵn có), start từng service + gateway, health-check và **bỏ qua service lỗi** thay vì dừng. Đường dẫn/log cấu hình qua `AUTO_BUY_BASE`, `AUTO_BUY_LOG`, `AUTO_BUY_PORT`.
+`start.sh` tự: cài Node nếu thiếu (mise → apt → nodesource), clone các repo ctvm/ctvs/umo/vsphone/VMOS/cirroplay nếu chưa có, `npm install` (fallback dùng node_modules sẵn có), start từng service + gateway, health-check và **bỏ qua service lỗi** thay vì dừng. CirroPlay chạy dưới `xvfb-run -a` vì claim trial cần Chrome headed. Đường dẫn/log cấu hình qua `AUTO_BUY_BASE`, `AUTO_BUY_LOG`, `AUTO_BUY_PORT`.
 
 ## API
 
@@ -40,7 +40,7 @@ curl -X POST http://localhost:40590/claim \
   -d '{"provider":"umo","account":"email@example.com|password"}'
 ```
 
-`provider`: `vm` | `vs` | `umo`.
+`provider`: `vm` | `vs` | `umo` | `cp`.
 
 Response kèm `provider`, `service`, và kết quả claim của service tương ứng. Nếu claim thành công và có `auth.userId` thì tự lưu pool.
 
@@ -136,7 +136,7 @@ curl "http://localhost:40590/reg_umo?token=sk-asynctas"
 ## Hạn trial & cleanup pool
 
 - `expires_at` được lưu khi biết: UMO lấy hạn instance thật (`expTime`), còn lại dùng TTL theo provider.
-- TTL mặc định: `POOL_TTL_VM_DAYS=15`, `POOL_TTL_VS_DAYS=15`, `POOL_TTL_UMO_DAYS=7`, `POOL_TTL_BB_DAYS=1`.
+- TTL mặc định: `POOL_TTL_VM_DAYS=15`, `POOL_TTL_VS_DAYS=15`, `POOL_TTL_UMO_DAYS=7`, `POOL_TTL_CP_DAYS=1` (trial CirroPlay chỉ 3h nên pool ngắn hạn).
 - Server tự xoá account hết hạn mỗi `POOL_CLEANUP_MS` (mặc định 10 phút), hoặc gọi:
 
 ```bash
@@ -155,9 +155,9 @@ Gateway gọi các service claim riêng (chạy cùng máy hoặc khác máy):
 | vm | `CT_VM_URL` (mặc định `http://127.0.0.1:3001`) | `CT_VM_KEY` | `/claim-trial` |
 | vs | `CT_VS_URL` (`http://127.0.0.1:3002`) | `CT_VS_KEY` | `/claim-trial` |
 | umo | `CT_UMO_URL` (`http://127.0.0.1:3003`) | `CT_UMO_KEY` | `/claim` |
-| bb | `CT_BB_URL` (`http://127.0.0.1:3004`) | `CT_BB_KEY` | `/claim` |
+| cp | `CT_CP_URL` (mặc định `http://127.0.0.1:3004`) | `CT_CP_KEY` | `/claim` |
 
-Mỗi service claim tự xử lý captcha/provider tương ứng (ctvm, ctvs, umo).
+Mỗi service claim tự xử lý captcha/provider tương ứng (ctvm, ctvs, umo, cirroplay). CirroPlay (`cp`) chạy service `cirroplay` ở port 3004: `/claim` claim trial 3h + tạo share link, `/share` tạo lại share link. Token API mặc định `sk-cirro` (đổi bằng `CIRRO_API_KEY`, autobuy gửi qua `CT_CP_KEY`).
 
 ## Docker / Railway
 
