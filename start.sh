@@ -142,6 +142,8 @@ ensure_proxyfilter() {
   fi
 }
 
+export GIT_TERMINAL_PROMPT=0  # thiếu repo/private thì fail nhanh, không treo chờ nhập credential
+
 ensure_repo() { # name url dir [clone-extra]
   local name="$1" url="$2" dir="$3" extra="${4:-}"
   if [ -d "$dir/.git" ]; then
