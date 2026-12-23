@@ -134,7 +134,7 @@ ensure_proxyfilter() {
   [ -x /usr/local/bin/proxyfilter ] && { say "proxyfilter: /usr/local/bin/proxyfilter"; return 0; }
   say "tải proxyfilter (lọc proxy song song, ~38MB RAM)..."
   if curl -fsSL -o /usr/local/bin/proxyfilter \
-      https://github.com/Quan3s/ctvm/releases/download/proxyfilter-v1/proxyfilter 2>/dev/null; then
+      https://github.com/vlolhaha/ctvm/releases/download/proxyfilter-v1/proxyfilter 2>/dev/null; then
     chmod +x /usr/local/bin/proxyfilter
     say "proxyfilter OK"
   else
@@ -170,12 +170,12 @@ install_all() {
   ensure_git || true
   ensure_system_deps || true
   ensure_proxyfilter || true
-  ensure_repo "ctvm"   "https://github.com/Quan3s/ctvm.git"   "$BASE/ctvm"
-  ensure_repo "ctvs"   "https://github.com/Quan3s/ctvs.git"   "$BASE/ctvs"
-  ensure_repo "umo"    "https://github.com/Quan3s/umo.git"    "$BASE/umo"
-  ensure_repo "vsphone" "https://github.com/Quan3s/vsphone.git" "$BASE/vsphone"
-  ensure_repo "VMOS"   "https://github.com/Quan3s/VMOS.git"   "$BASE/vmos" "--branch feat/claim-trial-api"
-  ensure_repo "cirroplay" "https://github.com/Quan3s/cirroplay.git" "$BASE/cirroplay"
+  ensure_repo "ctvm"   "https://github.com/vlolhaha/ctvm.git"   "$BASE/ctvm"
+  ensure_repo "ctvs"   "https://github.com/vlolhaha/ctvs.git"   "$BASE/ctvs"
+  ensure_repo "umo"    "https://github.com/vlolhaha/umo.git"    "$BASE/umo"
+  ensure_repo "vsphone" "https://github.com/vlolhaha/vsphone.git" "$BASE/vsphone"
+  ensure_repo "VMOS"   "https://github.com/vlolhaha/vmos.git"   "$BASE/vmos" "--branch feat/claim-trial-api"
+  ensure_repo "cirroplay" "https://github.com/vlolhaha/cirroplay.git" "$BASE/cirroplay"
   for d in "$ROOT" "$BASE/vmos" "$BASE/ctvm" "$BASE/ctvs" "$BASE/umo" "$BASE/vsphone" "$BASE/cirroplay"; do
     [ -d "$d" ] && install_deps "$d"
   done
