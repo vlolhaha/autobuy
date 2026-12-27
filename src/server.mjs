@@ -15,6 +15,7 @@ const DEFAULT_KEY = 'sk-asynctas';
 
 const PORT = Number(process.env.AUTO_BUY_PORT || process.env.PORT || 40590);
 const API_KEY = process.env.API_KEY || process.env.API_KEYS || DEFAULT_KEY;
+if (!process.env.DATABASE_URL) process.env.DATABASE_URL = DEFAULT_DB;
 const DATABASE_URL = process.env.DATABASE_URL || DEFAULT_DB;
 const TABLE = process.env.AUTO_BUY_TABLE || 'auto_buy_pool';
 const WORKERS = Math.max(1, Number(process.env.AUTO_BUY_WORKERS || 2));
@@ -142,7 +143,7 @@ const REG_JOBS = {
     parse: 'email|password',
   },
   vs: {
-    cmd: process.env.REG_VS_CMD || `cd ${PROJECTS.vs} && MAIL_PROVIDER=cfmail CF_MAIL_DOMAIN=hquaml.de5.net node src/index.js --service vsphone --count {count}`,
+    cmd: process.env.REG_VS_CMD || `cd ${PROJECTS.vs} && MAIL_PROVIDER=cfmail CF_MAIL_DOMAIN=hquaml.de5.net xvfb-run -a node src/index.js --service vsphone --count {count}`,
     out: () => process.env.REG_VS_OUT || `${PROJECTS.vs}/output/accounts.txt`,
     parse: 'email|password',
   },
